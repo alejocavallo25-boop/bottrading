@@ -1,0 +1,55 @@
+{
+    "exchange": {
+        "name": "binance",
+        "testnet": true,
+        "tipo_mercado": "future",
+        "apalancamiento": 1,
+        "api_key_env": "BINANCE_API_KEY",
+        "api_secret_env": "BINANCE_API_SECRET"
+    },
+    "trading": {
+        "symbol": "BTC/USDT",
+        "timeframe": "5m",
+        "intervalo_analisis_segundos": 60,
+        "modo_defecto": "manual"
+    },
+    "indicadores": {
+        "rsi_periodo": 14,
+        "ema_rapida": 20,
+        "ema_lenta": 50,
+        "macd_fast": 12,
+        "macd_slow": 26,
+        "macd_signal": 9,
+        "bollinger_periodo": 20,
+        "bollinger_std": 2
+    },
+    "estrategia": {
+        "rsi_compra": 35,
+        "rsi_venta": 65,
+        "stop_loss_pct": 2.5,
+        "take_profit_pct": 5.0
+    },
+    "riesgo": {
+        "max_capital_por_operacion_pct": 100.0,
+        "limite_perdida_diaria_pct": 10.0,
+        "monto_fijo_por_operacion": 0.0,
+        "comision_taker_pct": 0.05
+    },
+    "ia": {
+        "umbral_confianza": 0.5,
+        "cooldown_minutos": 120,
+        "adx_minimo": 20,
+        "horizonte_prediccion": 24,
+        "trailing_stop_pct": 1.5,
+        "trailing_activacion_pct": 1.5,
+        "auto_retrain_horas": 4,
+        "velas_entrenamiento": 10000
+    },
+    "llm": {
+        "modelo": "claude-opus-4-8",
+        "usar_thinking": true,
+        "velas_contexto": 15,
+        "agresividad": "equilibrado",
+        "gestionar_abiertas": true
+    }
+}

@@ -1,0 +1,6 @@
+En otra máquina, solo hace falta:
+Copiar la carpeta del proyecto (o clonar el repo)
+Ejecutar setup.bat (Windows) o ./setup.sh (Linux/Mac)
+Editar .env con las API keys
+Doble clic en run.bat o python main.py
+El entorno virtual (.venv) se crea localmente y no se sube al repo, así que cada máquina instala sus propias dependencias.

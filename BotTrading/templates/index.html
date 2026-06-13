@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot Trading — Dashboard</title>
+    <meta name="description" content="Dashboard de trading de criptomonedas con análisis técnico en tiempo real">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        /* ═══════════════════════════════════════════════
+           DESIGN SYSTEM — Variables
+        ═══════════════════════════════════════════════ */
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2332;
+            --bg-card-hover: #1f2b3d;
+            --bg-glass: rgba(26, 35, 50, 0.7);
+
+            --border-color: rgba(99, 133, 177, 0.15);
+            --border-glow: rgba(59, 130, 246, 0.3);
+
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+            --accent-purple: #8b5cf6;
+
+            --gradient-green: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --gradient-red: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            --gradient-blue: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            --gradient-amber: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+            --shadow-glow-blue: 0 0 20px rgba(59, 130, 246, 0.15);
+            --shadow-glow-green: 0 0 20px rgba(16, 185, 129, 0.15);
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+
+            --font-main: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Cascadia Code', monospace;
+        }
+
+        /* ═══════════════════════════════════════════════
+           RESET & BASE
+        ═══════════════════════════════════════════════ */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--font-main);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Fondo con gradiente sutil */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                radial-gradient(ellipse at 20% 0%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 100%, rgba(139, 92, 246, 0.06) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ═══════════════════════════════════════════════
+           HEADER
+        ═══════════════════════════════════════════════ */
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(10, 14, 23, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 24px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .badge-testnet {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-amber);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-live {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            animation: none;
+        }
+
+        .status-dot.active {
+            background: var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.paused {
+            background: var(--accent-amber);
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+            50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+        }
+
+        .status-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        /* ═══════════════════════════════════════════════
+           MAIN LAYOUT
+        ═══════════════════════════════════════════════ */
+        .main {
+            position: relative;
+            z-index: 1;
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 20px 24px;
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            grid-template-rows: auto auto 1fr;
+            gap: 16px;
+        }
+
+        /* ═══════════════════════════════════════════════
+           CARDS
+        ═══════════════════════════════════════════════ */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .card:hover {
+            border-color: var(--border-glow);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+        }
+
+        /* ═══════════════════════════════════════════════
+           TOP STATS ROW
+        ═══════════════════════════════════════════════ */
+        .stats-row {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 18px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: transform 0.2s, box-shadow 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-glow-blue);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 26px;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            letter-spacing: -0.5px;
+        }
+
+        .stat-value.green { color: var(--accent-green); }
+        .stat-value.red { color: var(--accent-red); }
+        .stat-value.blue { color: var(--accent-blue); }
+        .stat-value.amber { color: var(--accent-amber); }
+
+        .stat-sub {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+        }
+
+        /* ═══════════════════════════════════════════════
+           SIGNAL CARD
+        ═══════════════════════════════════════════════ */
+        .signal-card {
+            grid-column: 1 / 2;
+        }
+
+        .signal-display {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            border-radius: var(--radius-md);
+            background: rgba(100, 116, 139, 0.08);
+            margin-bottom: 16px;
+        }
+
+        .signal-display.long {
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .signal-display.short {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .signal-display.wait {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+        }
+
+        .signal-display.cerrar {
+            background: rgba(139, 92, 246, 0.08);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+
+        .signal-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .signal-icon.long { background: var(--gradient-green); }
+        .signal-icon.short { background: var(--gradient-red); }
+        .signal-icon.wait { background: var(--gradient-amber); }
+        .signal-icon.cerrar { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); }
+
+        .signal-text {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .signal-text.long { color: var(--accent-green); }
+        .signal-text.short { color: var(--accent-red); }
+        .signal-text.wait { color: var(--accent-amber); }
+        .signal-text.cerrar { color: var(--accent-purple); }
+
+        .signal-confidence {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .signal-reasons {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .signal-reasons li {
+            font-size: 13px;
+            color: var(--text-secondary);
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            background: rgba(100, 116, 139, 0.06);
+            line-height: 1.5;
+        }
+
+        /* ═══════════════════════════════════════════════
+           INDICATORS
+        ═══════════════════════════════════════════════ */
+        .indicators-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .indicator-item {
+            background: rgba(100, 116, 139, 0.06);
+            border-radius: var(--radius-sm);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .indicator-name {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .indicator-value {
+            font-size: 18px;
+            font-weight: 600;
+            font-family: var(--font-mono);
+        }
+
+        /* RSI Progress Bar */
+        .rsi-bar-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(100, 116, 139, 0.2);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .rsi-bar {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease, background 0.5s ease;
+        }
+
+        /* ═══════════════════════════════════════════════
+           CONTROLS PANEL (Right sidebar)
+        ═══════════════════════════════════════════════ */
+        .sidebar {
+            grid-column: 2 / 3;
+            grid-row: 2 / 4;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .controls-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: var(--radius-md);
+            font-family: var(--font-main);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .btn:active { transform: scale(0.97); }
+
+        .btn-primary {
+            background: var(--gradient-blue);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+        .btn-primary:hover { box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4); }
+
+        .btn-success {
+            background: var(--gradient-green);
+            color: white;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+        .btn-success:hover { box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4); }
+
+        .btn-danger {
+            background: var(--gradient-red);
+            color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+        .btn-danger:hover { box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+        .btn-outline:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+
+        .btn-amber {
+            background: var(--gradient-amber);
+            color: #1a1a1a;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        /* Mode toggle */
+        .mode-toggle {
+            display: flex;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-md);
+            padding: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .mode-option {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-muted);
+            border: none;
+            background: transparent;
+            font-family: var(--font-main);
+        }
+
+        .mode-option.active {
+            background: var(--accent-blue);
+            color: white;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+
+        /* ═══════════════════════════════════════════════
+           LOG / ACTIVITY FEED
+        ═══════════════════════════════════════════════ */
+        .log-container {
+            max-height: 280px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .log-container::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .log-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .log-container::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 2px;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            line-height: 1.5;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .log-entry.info { background: rgba(59, 130, 246, 0.06); }
+        .log-entry.success { background: rgba(16, 185, 129, 0.08); }
+        .log-entry.warning { background: rgba(245, 158, 11, 0.08); }
+        .log-entry.error { background: rgba(239, 68, 68, 0.08); }
+        .log-entry.trade { background: rgba(139, 92, 246, 0.08); }
+
+        .log-time {
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            flex-shrink: 0;
+            font-size: 11px;
+        }
+
+        .log-msg { color: var(--text-secondary); }
+        .log-entry.success .log-msg { color: var(--accent-green); }
+        .log-entry.error .log-msg { color: var(--accent-red); }
+        .log-entry.trade .log-msg { color: var(--accent-purple); }
+        .log-entry.warning .log-msg { color: var(--accent-amber); }
+
+        /* ═══════════════════════════════════════════════
+           PRICE CHART (Canvas-based)
+        ═══════════════════════════════════════════════ */
+        .chart-container {
+            width: 100%;
+            height: 200px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            background: rgba(100, 116, 139, 0.04);
+        }
+
+        .chart-container canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ═══════════════════════════════════════════════
+           CONNECT SCREEN (Overlay)
+        ═══════════════════════════════════════════════ */
+        .connect-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            background: rgba(10, 14, 23, 0.92);
+            backdrop-filter: blur(24px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.4s;
+        }
+
+        .connect-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .connect-box {
+            text-align: center;
+            max-width: 400px;
+            padding: 40px;
+        }
+
+        .connect-logo {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .connect-title {
+            font-size: 28px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .connect-sub {
+            font-size: 15px;
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+            line-height: 1.6;
+        }
+
+        .connect-btn {
+            padding: 14px 40px;
+            font-size: 16px;
+        }
+
+        .connect-status {
+            margin-top: 20px;
+            font-size: 14px;
+            color: var(--text-muted);
+            min-height: 24px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* ═══════════════════════════════════════════════
+           RESPONSIVE
+        ═══════════════════════════════════════════════ */
+        @media (max-width: 1024px) {
+            .main {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                grid-column: 1;
+                grid-row: auto;
+            }
+            .stats-row {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 640px) {
+            .stats-row {
+                grid-template-columns: 1fr;
+            }
+            .header { padding: 0 16px; }
+            .main { padding: 12px 16px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- ═══════════════════════════════════════════════
+         CONNECT OVERLAY
+    ═══════════════════════════════════════════════ -->
+    <div class="connect-overlay" id="connectOverlay">
+        <div class="connect-box">
+            <div class="connect-logo">🤖</div>
+            <h1 class="connect-title">Bot Trading</h1>
+            <p class="connect-sub">
+                Dashboard de trading con análisis técnico en tiempo real.<br>
+                Conectá tu cuenta de Binance para empezar.
+            </p>
+            <button class="btn btn-primary connect-btn" id="btnConectar" onclick="conectar()">
+                Conectar a Binance
+            </button>
+            <div class="connect-status" id="connectStatus"></div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════
+         HEADER
+    ═══════════════════════════════════════════════ -->
+    <header class="header">
+        <div class="header-left">
+            <span class="logo">⚡ BotTrading</span>
+            <span class="badge-testnet" id="badgeMode">TESTNET</span>
+            <span style="font-size: 14px; color: var(--text-secondary);" id="headerSymbol">BTC/USDT</span>
+        </div>
+        <div class="header-right">
+            <div class="status-dot" id="statusDot"></div>
+            <span class="status-text" id="statusText">Desconectado</span>
+        </div>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════
+         MAIN DASHBOARD
+    ═══════════════════════════════════════════════ -->
+    <main class="main">
+
+        <!-- ── TOP STATS ── -->
+        <div class="stats-row">
+            <div class="stat-card">
+                <span class="stat-label">Precio Actual</span>
+                <span class="stat-value blue" id="statPrecio">$0.00</span>
+                <span class="stat-sub" id="statPrecioSub">—</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Balance USDT</span>
+                <span class="stat-value green" id="statBalance">$0.00</span>
+                <span class="stat-sub" id="statBalanceSub">Disponible</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">P&L del Día</span>
+                <span class="stat-value" id="statPnl">$0.00</span>
+                <span class="stat-sub" id="statPnlSub">0 operaciones</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Posición</span>
+                <span class="stat-value" id="statPosicion" style="color: var(--text-muted);">Sin posición</span>
+                <span class="stat-sub" id="statPosicionSub">—</span>
+            </div>
+        </div>
+
+        <!-- ── SIGNAL + INDICATORS ── -->
+        <div class="card signal-card">
+            <div class="card-header">
+                <h2 class="card-title">📊 Señal & Indicadores</h2>
+                <button class="btn btn-outline" style="width:auto; padding: 8px 16px; font-size: 12px;" onclick="analizarManual()">
+                    ↻ Analizar ahora
+                </button>
+            </div>
+
+            <!-- Señal actual -->
+            <div class="signal-display wait" id="signalDisplay">
+                <div class="signal-icon wait" id="signalIcon">⏳</div>
+                <div>
+                    <div class="signal-text wait" id="signalText">ESPERAR</div>
+                    <div class="signal-confidence" id="signalConf">Confianza: 0%</div>
+                </div>
+            </div>
+
+            <!-- Razones -->
+            <ul class="signal-reasons" id="signalReasons">
+                <li>Ejecutá un análisis para ver las señales</li>
+            </ul>
+
+            <!-- Indicadores -->
+            <div class="card-header" style="margin-top: 20px;">
+                <h2 class="card-title">📈 Indicadores Técnicos</h2>
+            </div>
+            <div class="indicators-grid">
+                <div class="indicator-item">
+                    <span class="indicator-name">RSI (14)</span>
+                    <span class="indicator-value" id="indRsi">—</span>
+                    <div class="rsi-bar-container">
+                        <div class="rsi-bar" id="rsiBar" style="width: 50%; background: var(--text-muted);"></div>
+                    </div>
+                </div>
+                <div class="indicator-item">
+                    <span class="indicator-name">MACD Histograma</span>
+                    <span class="indicator-value" id="indMacd">—</span>
+                </div>
+                <div class="indicator-item">
+                    <span class="indicator-name">EMA 20</span>
+                    <span class="indicator-value" id="indEma20">—</span>
+                </div>
+                <div class="indicator-item">
+                    <span class="indicator-name">EMA 50</span>
+                    <span class="indicator-value" id="indEma50">—</span>
+                </div>
+                <div class="indicator-item">
+                    <span class="indicator-name">Bollinger Superior</span>
+                    <span class="indicator-value" id="indBbUp">—</span>
+                </div>
+                <div class="indicator-item">
+                    <span class="indicator-name">Bollinger Inferior</span>
+                    <span class="indicator-value" id="indBbLow">—</span>
+                </div>
+            </div>
+
+            <!-- Mini Chart -->
+            <div class="card-header" style="margin-top: 20px;">
+                <h2 class="card-title">📉 Precio reciente</h2>
+            </div>
+            <div class="chart-container">
+                <canvas id="priceChart"></canvas>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════
+             RIGHT SIDEBAR
+        ═══════════════════════════════════════════════ -->
+        <div class="sidebar">
+            <!-- Controls -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">🎮 Controles</h2>
+                </div>
+
+                <!-- Mode toggle -->
+                <div class="mode-toggle" id="modeToggle">
+                    <button class="mode-option active" data-mode="manual" onclick="setModo('manual')">
+                        👤 Manual
+                    </button>
+                    <button class="mode-option" data-mode="automatico" onclick="setModo('automatico')">
+                        🤖 Automático
+                    </button>
+                </div>
+
+                <div class="controls-section" style="margin-top: 16px;">
+                    <button class="btn btn-success" id="btnIniciar" onclick="iniciarBot()">
+                        ▶ Iniciar Bot
+                    </button>
+                    <div class="btn-row">
+                        <button class="btn btn-amber" id="btnPausar" onclick="pausarBot()" disabled>
+                            ⏸ Pausar
+                        </button>
+                        <button class="btn btn-danger" id="btnDetener" onclick="detenerBot()" disabled>
+                            ⏹ Detener
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Manual trade buttons -->
+                <div class="card-header" style="margin-top: 20px;">
+                    <h2 class="card-title">Operar manualmente</h2>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-success" onclick="ejecutarOrden('LONG')">
+                        🟢 LONG
+                    </button>
+                    <button class="btn btn-danger" onclick="ejecutarOrden('SHORT')">
+                        🔴 SHORT
+                    </button>
+                </div>
+                <div style="margin-top: 10px;">
+                    <button class="btn btn-outline" style="color: var(--accent-purple); border-color: var(--accent-purple);" onclick="ejecutarOrden('CERRAR')">
+                        ⭕ CERRAR POSICIÓN
+                    </button>
+                </div>
+            </div>
+
+            <!-- Capital per Operation Config -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">💰 Capital por Operación</h2>
+                </div>
+
+                <!-- Toggle: Fijo vs Porcentaje -->
+                <div class="mode-toggle" id="montoToggle" style="margin-bottom: 14px;">
+                    <button class="mode-option active" data-monto-mode="fijo" onclick="setMontoMode('fijo')">
+                        $ Monto Fijo
+                    </button>
+                    <button class="mode-option" data-monto-mode="porcentaje" onclick="setMontoMode('porcentaje')">
+                        % Porcentaje
+                    </button>
+                </div>
+
+                <!-- Monto Fijo Input -->
+                <div id="montoFijoSection">
+                    <div style="
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        background: var(--bg-secondary);
+                        border: 1px solid var(--border-color);
+                        border-radius: var(--radius-md);
+                        padding: 4px;
+                    ">
+                        <span style="
+                            padding: 10px 12px;
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: var(--accent-green);
+                            font-family: var(--font-mono);
+                        ">$</span>
+                        <input type="number" id="inputMontoFijo" min="0" step="1" placeholder="50"
+                            style="
+                                flex: 1;
+                                background: transparent;
+                                border: none;
+                                outline: none;
+                                color: var(--text-primary);
+                                font-family: var(--font-mono);
+                                font-size: 18px;
+                                font-weight: 600;
+                                padding: 10px 4px;
+                                width: 100%;
+                            "
+                        >
+                        <span style="
+                            padding: 10px 12px;
+                            font-size: 12px;
+                            color: var(--text-muted);
+                            font-weight: 500;
+                        ">USDT</span>
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px; padding: 0 4px;">
+                        Cada operación usará este monto exacto
+                    </div>
+                </div>
+
+                <!-- Porcentaje Input -->
+                <div id="montoPctSection" style="display: none;">
+                    <div style="
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        background: var(--bg-secondary);
+                        border: 1px solid var(--border-color);
+                        border-radius: var(--radius-md);
+                        padding: 4px;
+                    ">
+                        <input type="number" id="inputMontoPct" min="0.1" max="100" step="0.5" placeholder="5"
+                            style="
+                                flex: 1;
+                                background: transparent;
+                                border: none;
+                                outline: none;
+                                color: var(--text-primary);
+                                font-family: var(--font-mono);
+                                font-size: 18px;
+                                font-weight: 600;
+                                padding: 10px 12px;
+                                width: 100%;
+                            "
+                        >
+                        <span style="
+                            padding: 10px 12px;
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: var(--accent-blue);
+                            font-family: var(--font-mono);
+                        ">%</span>
+                    </div>
+                    <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px; padding: 0 4px;">
+                        Porcentaje del capital disponible por operación
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" onclick="guardarMonto()" style="margin-top: 12px; font-size: 13px;">
+                    💾 Guardar
+                </button>
+
+                <!-- Monto actual display -->
+                <div id="montoActualDisplay" style="
+                    margin-top: 10px;
+                    padding: 10px 12px;
+                    border-radius: var(--radius-sm);
+                    background: rgba(100, 116, 139, 0.06);
+                    font-size: 12px;
+                    color: var(--text-secondary);
+                    text-align: center;
+                ">
+                    Configuración actual: <span id="montoActualText" style="font-weight: 600; color: var(--text-primary);">5% del capital</span>
+                </div>
+            </div>
+
+            <!-- AI Controls -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">🧠 Inteligencia Artificial</h2>
+                </div>
+
+                <button class="btn btn-primary" id="btnEntrenarIA" onclick="entrenarIA()" style="margin-bottom: 10px;">
+                    🎓 Entrenar IA
+                </button>
+
+                <div id="iaStatus" style="
+                    padding: 12px;
+                    border-radius: 8px;
+                    background: rgba(100, 116, 139, 0.06);
+                    margin-bottom: 10px;
+                    font-size: 13px;
+                    color: var(--text-secondary);
+                ">
+                    <span id="iaStatusText">IA no entrenada</span>
+                </div>
+
+                <div id="iaMetricas" style="display: none;">
+                    <div style="
+                        display: grid;
+                        grid-template-columns: 1fr 1fr;
+                        gap: 8px;
+                        margin-bottom: 10px;
+                    ">
+                        <div style="
+                            padding: 10px;
+                            border-radius: 8px;
+                            background: rgba(16, 185, 129, 0.08);
+                            text-align: center;
+                        ">
+                            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Precisión</div>
+                            <div style="font-size: 20px; font-weight: 700; color: var(--accent-green); font-family: var(--font-mono);" id="iaAccuracy">0%</div>
+                        </div>
+                        <div style="
+                            padding: 10px;
+                            border-radius: 8px;
+                            background: rgba(59, 130, 246, 0.08);
+                            text-align: center;
+                        ">
+                            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Muestras</div>
+                            <div style="font-size: 20px; font-weight: 700; color: var(--accent-blue); font-family: var(--font-mono);" id="iaMuestras">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-outline" id="btnToggleIA" onclick="toggleIA()" disabled style="font-size: 13px;">
+                    Activar IA
+                </button>
+            </div>
+
+            <!-- Claude (LLM) Controls -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">🤖 Claude (LLM)</h2>
+                </div>
+
+                <div id="llmStatus" style="
+                    padding: 12px;
+                    border-radius: 8px;
+                    background: rgba(100, 116, 139, 0.06);
+                    margin-bottom: 10px;
+                    font-size: 13px;
+                    color: var(--text-secondary);
+                ">
+                    <span id="llmStatusText">Claude inactivo</span>
+                </div>
+
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+                    Costo de API acumulado:
+                    <span id="llmCosto" style="font-family: var(--font-mono); color: var(--accent-blue);">$0.0000</span>
+                </div>
+
+                <button class="btn btn-primary" id="btnToggleLLM" onclick="toggleLLM()" style="font-size: 13px;">
+                    ▶ Activar Claude
+                </button>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
+                    Consulta a Claude solo al cerrar cada vela (no en cada ciclo), para minimizar el costo de API.
+                </div>
+            </div>
+
+            <!-- Activity Log -->
+            <div class="card" style="flex: 1;">
+                <div class="card-header">
+                    <h2 class="card-title">📋 Actividad</h2>
+                </div>
+                <div class="log-container" id="logContainer">
+                    <div class="log-entry info">
+                        <span class="log-time">--:--</span>
+                        <span class="log-msg">Dashboard cargado. Conectá para empezar.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ═══════════════════════════════════════════════
+         JAVASCRIPT
+    ═══════════════════════════════════════════════ -->
+    <script>
+        // ── Estado global ──
+        let estado = {};
+        let modoSeleccionado = 'manual';
+        const socket = io();
+
+        // ── Formato de moneda ──
+        const fmtUSD = (v) => '$' + Number(v || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const fmtNum = (v, d=2) => Number(v || 0).toFixed(d);
+
+        // ═══════════════════════════════════════════════
+        // API CALLS
+        // ═══════════════════════════════════════════════
+        async function api(url, method='GET', body=null) {
+            const opts = {method, headers: {'Content-Type': 'application/json'}};
+            if (body) opts.body = JSON.stringify(body);
+            const res = await fetch(url, opts);
+            return res.json();
+        }
+
+        async function conectar() {
+            const btn = document.getElementById('btnConectar');
+            const status = document.getElementById('connectStatus');
+            btn.disabled = true;
+            status.innerHTML = '<span class="spinner"></span> Conectando a Binance...';
+
+            const data = await api('/api/conectar', 'POST');
+            if (data.ok) {
+                status.innerHTML = '✅ Conectado correctamente';
+                setTimeout(() => {
+                    document.getElementById('connectOverlay').classList.add('hidden');
+                    actualizarUI(data.estado);
+                }, 800);
+            } else {
+                status.innerHTML = '❌ Error de conexión. Verificá el archivo .env';
+                btn.disabled = false;
+            }
+        }
+
+        async function iniciarBot() {
+            const data = await api('/api/iniciar', 'POST', {modo: modoSeleccionado});
+            if (data.ok) actualizarUI(data.estado);
+        }
+
+        async function detenerBot() {
+            const data = await api('/api/detener', 'POST');
+            if (data.ok) actualizarUI(data.estado);
+        }
+
+        async function pausarBot() {
+            const data = await api('/api/pausar', 'POST');
+            if (data.estado) actualizarUI(data.estado);
+        }
+
+        async function analizarManual() {
+            const data = await api('/api/analizar', 'POST');
+            if (data.ok) actualizarUI(data.estado);
+        }
+
+        async function ejecutarOrden(accion) {
+            if (!confirm(`¿Estás seguro de ejecutar ${accion}?`)) return;
+            const data = await api('/api/ejecutar', 'POST', {accion});
+            if (data.estado) actualizarUI(data.estado);
+            if (!data.ok) alert(data.error || 'No se pudo ejecutar la orden.');
+        }
+
+        // ── IA Functions ──
+        async function entrenarIA() {
+            const btn = document.getElementById('btnEntrenarIA');
+            const statusText = document.getElementById('iaStatusText');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Entrenando...';
+            statusText.textContent = 'Descargando datos y entrenando modelo...';
+
+            const data = await api('/api/ia/entrenar', 'POST');
+            btn.disabled = false;
+            btn.innerHTML = '🎓 Re-entrenar IA';
+
+            if (data.ok && data.estado) {
+                actualizarUI(data.estado);
+            } else {
+                statusText.textContent = '❌ Error: ' + (data.error || 'Error desconocido');
+            }
+        }
+
+        async function toggleIA() {
+            const data = await api('/api/ia/toggle', 'POST');
+            if (data.ok && data.estado) {
+                actualizarUI(data.estado);
+            } else if (data.error) {
+                alert(data.error);
+            }
+        }
+
+        async function toggleLLM() {
+            const btn = document.getElementById('btnToggleLLM');
+            btn.disabled = true;
+            const data = await api('/api/llm/toggle', 'POST');
+            btn.disabled = false;
+            if (data.ok && data.estado) {
+                actualizarUI(data.estado);
+            } else if (data.error) {
+                alert(data.error);
+            }
+        }
+
+        function setModo(modo) {
+            modoSeleccionado = modo;
+            document.querySelectorAll('.mode-option').forEach(el => {
+                el.classList.toggle('active', el.dataset.mode === modo);
+            });
+        }
+
+        // ── Monto Config Functions ──
+        let montoModoActual = 'fijo';
+
+        function setMontoMode(modo) {
+            montoModoActual = modo;
+            document.querySelectorAll('#montoToggle .mode-option').forEach(el => {
+                el.classList.toggle('active', el.dataset.montoMode === modo);
+            });
+            document.getElementById('montoFijoSection').style.display = modo === 'fijo' ? 'block' : 'none';
+            document.getElementById('montoPctSection').style.display = modo === 'porcentaje' ? 'block' : 'none';
+        }
+
+        async function guardarMonto() {
+            const body = {};
+            if (montoModoActual === 'fijo') {
+                const val = parseFloat(document.getElementById('inputMontoFijo').value);
+                if (isNaN(val) || val < 0) {
+                    alert('Ingresá un monto válido (0 o mayor)');
+                    return;
+                }
+                body.monto_fijo = val;
+            } else {
+                const val = parseFloat(document.getElementById('inputMontoPct').value);
+                if (isNaN(val) || val <= 0 || val > 100) {
+                    alert('Ingresá un porcentaje válido (0.1 - 100)');
+                    return;
+                }
+                body.monto_fijo = 0;  // Desactivar monto fijo
+                body.max_capital_pct = val;
+            }
+            const data = await api('/api/config/monto', 'POST', body);
+            if (data.ok) actualizarUI(data.estado);
+        }
+
+        // ═══════════════════════════════════════════════
+        // UI UPDATE
+        // ═══════════════════════════════════════════════
+        function actualizarUI(data) {
+            if (!data) return;
+            estado = data;
+
+            // Header
+            document.getElementById('headerSymbol').textContent = data.symbol || 'BTC/USDT';
+            const badge = document.getElementById('badgeMode');
+            if (data.testnet) {
+                badge.textContent = 'TESTNET';
+                badge.className = 'badge-testnet';
+            } else {
+                badge.textContent = 'LIVE';
+                badge.className = 'badge-testnet badge-live';
+            }
+
+            // Status
+            const dot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            if (data.activo && !data.pausado) {
+                dot.className = 'status-dot active';
+                let statusStr = `Activo (${data.modo?.toUpperCase()})`;
+                if (data.proximo_analisis) {
+                    statusStr += ` · Próximo análisis: ${data.proximo_analisis}`;
+                }
+                statusText.textContent = statusStr;
+            } else if (data.pausado) {
+                dot.className = 'status-dot paused';
+                statusText.textContent = 'Pausado';
+            } else if (data.conectado) {
+                dot.className = 'status-dot';
+                statusText.textContent = 'Conectado — Detenido';
+            } else {
+                dot.className = 'status-dot';
+                statusText.textContent = 'Desconectado';
+            }
+
+            // Stats
+            document.getElementById('statPrecio').textContent = fmtUSD(data.precio_actual);
+            document.getElementById('statPrecioSub').textContent = data.proximo_analisis
+                ? `Próx. análisis: ${data.proximo_analisis}`
+                : data.symbol || '—';
+
+            if (data.balance) {
+                document.getElementById('statBalance').textContent = fmtUSD(data.balance.quote_libre);
+                document.getElementById('statBalanceSub').textContent = `Total: ${fmtUSD(data.balance.quote_total)}`;
+            }
+
+            if (data.resumen_dia) {
+                const pnl = data.resumen_dia.pnl_usdt || 0;
+                const pnlEl = document.getElementById('statPnl');
+                pnlEl.textContent = `${pnl >= 0 ? '+' : ''}${fmtUSD(pnl)}`;
+                pnlEl.className = `stat-value ${pnl >= 0 ? 'green' : 'red'}`;
+                document.getElementById('statPnlSub').textContent =
+                    `${data.resumen_dia.operaciones_total} operaciones (${fmtNum(data.resumen_dia.pnl_pct)}%)`;
+            }
+
+            // Position
+            if (data.senal?.posicion?.abierta) {
+                const pos = data.senal.posicion;
+                const posEl = document.getElementById('statPosicion');
+                posEl.textContent = `${pos.tipo} (${pos.pnl_pct >= 0 ? '+' : ''}${fmtNum(pos.pnl_pct)}%)`;
+                posEl.className = `stat-value ${pos.pnl_pct >= 0 ? 'green' : 'red'}`;
+                posEl.style.color = '';
+                document.getElementById('statPosicionSub').textContent =
+                    `Entrada: ${fmtUSD(pos.precio_entrada)}`;
+            } else {
+                document.getElementById('statPosicion').textContent = 'Sin posición';
+                document.getElementById('statPosicion').className = 'stat-value';
+                document.getElementById('statPosicion').style.color = 'var(--text-muted)';
+                document.getElementById('statPosicionSub').textContent = '—';
+            }
+
+            // Signal
+            if (data.senal) {
+                const s = data.senal;
+                const tipo = s.tipo.toLowerCase();
+                const classMap = {LONG:'long', SHORT:'short', CERRAR:'cerrar', ESPERAR:'wait'};
+                const iconMap = {LONG:'🟢', SHORT:'🔴', CERRAR:'⭕', ESPERAR:'⏳'};
+                const cls = classMap[s.tipo] || 'wait';
+
+                document.getElementById('signalDisplay').className = `signal-display ${cls}`;
+                document.getElementById('signalIcon').className = `signal-icon ${cls}`;
+                document.getElementById('signalIcon').textContent = iconMap[s.tipo] || '⏳';
+                document.getElementById('signalText').className = `signal-text ${cls}`;
+                const fuenteTag = s.fuente === 'ia' ? '🧠 ' : (s.fuente === 'llm' ? '🤖 ' : '');
+                document.getElementById('signalText').textContent = fuenteTag + s.tipo;
+                const fuenteLabel = s.fuente === 'ia' ? ' (IA)' : ' (Indicadores)';
+                document.getElementById('signalConf').textContent = `Confianza: ${fmtNum(s.confianza, 0)}%${fuenteLabel}`;
+
+                // Reasons
+                const reasonsEl = document.getElementById('signalReasons');
+                reasonsEl.innerHTML = '';
+                (s.razones || []).forEach(r => {
+                    const li = document.createElement('li');
+                    li.textContent = r;
+                    reasonsEl.appendChild(li);
+                });
+
+                // Indicators
+                if (s.indicadores) {
+                    const ind = s.indicadores;
+                    document.getElementById('indRsi').textContent = fmtNum(ind.rsi, 1);
+                    document.getElementById('indRsi').style.color =
+                        ind.rsi < 35 ? 'var(--accent-green)' :
+                        ind.rsi > 65 ? 'var(--accent-red)' : 'var(--text-primary)';
+
+                    // RSI bar
+                    const rsiBar = document.getElementById('rsiBar');
+                    rsiBar.style.width = `${Math.min(100, ind.rsi)}%`;
+                    rsiBar.style.background =
+                        ind.rsi < 35 ? 'var(--accent-green)' :
+                        ind.rsi > 65 ? 'var(--accent-red)' : 'var(--accent-blue)';
+
+                    document.getElementById('indMacd').textContent = fmtNum(ind.macd_histograma, 4);
+                    document.getElementById('indMacd').style.color =
+                        ind.macd_histograma > 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+
+                    document.getElementById('indEma20').textContent = fmtUSD(ind.ema_rapida);
+                    document.getElementById('indEma50').textContent = fmtUSD(ind.ema_lenta);
+                    document.getElementById('indBbUp').textContent = fmtUSD(ind.bb_upper);
+                    document.getElementById('indBbLow').textContent = fmtUSD(ind.bb_lower);
+                }
+            }
+
+            // Monto config display
+            const montoText = document.getElementById('montoActualText');
+            if (data.monto_fijo > 0) {
+                montoText.textContent = `$${data.monto_fijo.toFixed(2)} USDT por operación`;
+                // Sync input
+                if (!document.getElementById('inputMontoFijo').matches(':focus')) {
+                    document.getElementById('inputMontoFijo').value = data.monto_fijo;
+                }
+                setMontoMode('fijo');
+            } else {
+                montoText.textContent = `${data.max_capital_pct || 5}% del capital`;
+                if (!document.getElementById('inputMontoPct').matches(':focus')) {
+                    document.getElementById('inputMontoPct').value = data.max_capital_pct || 5;
+                }
+                setMontoMode('porcentaje');
+            }
+
+            // Price chart
+            if (data.historial_precios?.length) {
+                dibujarChart(data.historial_precios);
+            }
+
+            // Buttons state
+            document.getElementById('btnIniciar').disabled = data.activo;
+            document.getElementById('btnPausar').disabled = !data.activo;
+            document.getElementById('btnDetener').disabled = !data.activo;
+            document.getElementById('btnPausar').textContent = data.pausado ? '▶ Reanudar' : '⏸ Pausar';
+
+            // Log
+            if (data.log) {
+                actualizarLog(data.log);
+            }
+
+            // IA Controls
+            const iaStatusText = document.getElementById('iaStatusText');
+            const btnToggle = document.getElementById('btnToggleIA');
+            const iaMetricas = document.getElementById('iaMetricas');
+
+            if (data.ia_entrenada) {
+                const accuracy = (data.ia_metricas?.accuracy_cv || 0) * 100;
+                const muestras = data.ia_metricas?.muestras || 0;
+                iaStatusText.textContent = data.usar_ia
+                    ? '🧠 IA ACTIVA — tomando decisiones'
+                    : '✅ IA entrenada — desactivada';
+                iaStatusText.style.color = data.usar_ia ? 'var(--accent-green)' : 'var(--text-secondary)';
+                iaMetricas.style.display = 'block';
+                document.getElementById('iaAccuracy').textContent = `${accuracy.toFixed(1)}%`;
+                document.getElementById('iaMuestras').textContent = muestras;
+                btnToggle.disabled = false;
+                btnToggle.textContent = data.usar_ia ? '⏸ Desactivar IA' : '▶ Activar IA';
+                btnToggle.className = data.usar_ia ? 'btn btn-amber' : 'btn btn-primary';
+                btnToggle.style.fontSize = '13px';
+            } else {
+                iaStatusText.textContent = 'IA no entrenada';
+                iaStatusText.style.color = 'var(--text-secondary)';
+                iaMetricas.style.display = 'none';
+                btnToggle.disabled = true;
+                btnToggle.textContent = 'Activar IA';
+                btnToggle.className = 'btn btn-outline';
+                btnToggle.style.fontSize = '13px';
+            }
+
+            // Claude (LLM) Controls
+            const llmStatusText = document.getElementById('llmStatusText');
+            const btnLLM = document.getElementById('btnToggleLLM');
+            const llmCosto = document.getElementById('llmCosto');
+            if (llmStatusText && btnLLM) {
+                llmStatusText.textContent = data.usar_llm
+                    ? '🤖 Claude ACTIVO — tomando decisiones'
+                    : 'Claude inactivo';
+                llmStatusText.style.color = data.usar_llm ? 'var(--accent-green)' : 'var(--text-secondary)';
+                btnLLM.textContent = data.usar_llm ? '⏸ Desactivar Claude' : '▶ Activar Claude';
+                btnLLM.className = data.usar_llm ? 'btn btn-amber' : 'btn btn-primary';
+                btnLLM.style.fontSize = '13px';
+                if (llmCosto && typeof data.llm_costo === 'number') {
+                    llmCosto.textContent = '$' + data.llm_costo.toFixed(4);
+                }
+            }
+        }
+
+        // ═══════════════════════════════════════════════
+        // LOG
+        // ═══════════════════════════════════════════════
+        function actualizarLog(logs) {
+            const container = document.getElementById('logContainer');
+            container.innerHTML = '';
+            logs.forEach(entry => {
+                const div = document.createElement('div');
+                div.className = `log-entry ${entry.tipo}`;
+                div.innerHTML = `<span class="log-time">${entry.timestamp}</span><span class="log-msg">${entry.mensaje}</span>`;
+                container.appendChild(div);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendLog(entry) {
+            const container = document.getElementById('logContainer');
+            const div = document.createElement('div');
+            div.className = `log-entry ${entry.tipo}`;
+            div.innerHTML = `<span class="log-time">${entry.timestamp}</span><span class="log-msg">${entry.mensaje}</span>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // ═══════════════════════════════════════════════
+        // MINI CHART (Canvas)
+        // ═══════════════════════════════════════════════
+        function dibujarChart(datos) {
+            const canvas = document.getElementById('priceChart');
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+
+            canvas.width = rect.width * 2;
+            canvas.height = rect.height * 2;
+            ctx.scale(2, 2);
+
+            const w = rect.width;
+            const h = rect.height;
+            const pad = {top: 20, right: 60, bottom: 20, left: 10};
+            const cw = w - pad.left - pad.right;
+            const ch = h - pad.top - pad.bottom;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const precios = datos.map(d => d.precio);
+            const min = Math.min(...precios) * 0.9999;
+            const max = Math.max(...precios) * 1.0001;
+            const range = max - min || 1;
+
+            const toX = (i) => pad.left + (i / (datos.length - 1)) * cw;
+            const toY = (v) => pad.top + (1 - (v - min) / range) * ch;
+
+            // ── BB Band fill ──
+            if (datos[0].bb_upper) {
+                ctx.beginPath();
+                datos.forEach((d, i) => {
+                    i === 0 ? ctx.moveTo(toX(i), toY(d.bb_upper)) : ctx.lineTo(toX(i), toY(d.bb_upper));
+                });
+                for (let i = datos.length - 1; i >= 0; i--) {
+                    ctx.lineTo(toX(i), toY(datos[i].bb_lower));
+                }
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(59, 130, 246, 0.06)';
+                ctx.fill();
+            }
+
+            // ── EMA lines ──
+            function drawLine(key, color, dash=[]) {
+                ctx.beginPath();
+                ctx.setLineDash(dash);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1;
+                let started = false;
+                datos.forEach((d, i) => {
+                    if (d[key]) {
+                        started ? ctx.lineTo(toX(i), toY(d[key])) : ctx.moveTo(toX(i), toY(d[key]));
+                        started = true;
+                    }
+                });
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            drawLine('ema_rapida', 'rgba(245, 158, 11, 0.5)', [4, 4]);
+            drawLine('ema_lenta', 'rgba(139, 92, 246, 0.5)', [4, 4]);
+
+            // ── Price line ──
+            ctx.beginPath();
+            datos.forEach((d, i) => {
+                i === 0 ? ctx.moveTo(toX(i), toY(d.precio)) : ctx.lineTo(toX(i), toY(d.precio));
+            });
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // ── Gradient fill under price ──
+            ctx.lineTo(toX(datos.length - 1), toY(min));
+            ctx.lineTo(toX(0), toY(min));
+            ctx.closePath();
+            const grad = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
+            grad.addColorStop(0, 'rgba(59, 130, 246, 0.15)');
+            grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // ── Current price label ──
+            const lastP = precios[precios.length - 1];
+            const ly = toY(lastP);
+            ctx.fillStyle = '#3b82f6';
+            ctx.font = '600 11px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(fmtUSD(lastP), w - pad.right + 6, ly + 4);
+
+            // Dot
+            ctx.beginPath();
+            ctx.arc(toX(datos.length - 1), ly, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#3b82f6';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(toX(datos.length - 1), ly, 7, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        // ═══════════════════════════════════════════════
+        // WEBSOCKET
+        // ═══════════════════════════════════════════════
+        socket.on('update', (data) => {
+            actualizarUI(data);
+        });
+
+        socket.on('log', (entry) => {
+            appendLog(entry);
+        });
+
+        socket.on('trade', (data) => {
+            // Flash visual en trade
+            document.querySelector('.stats-row').style.boxShadow =
+                data.tipo === 'COMPRA' ? '0 0 30px rgba(16,185,129,0.2)' : '0 0 30px rgba(239,68,68,0.2)';
+            setTimeout(() => {
+                document.querySelector('.stats-row').style.boxShadow = 'none';
+            }, 1500);
+        });
+
+        // ── Cargar estado inicial ──
+        (async () => {
+            const data = await api('/api/estado');
+            if (data.conectado) {
+                document.getElementById('connectOverlay').classList.add('hidden');
+                actualizarUI(data);
+            }
+        })();
+    </script>
+</body>
+</html>
